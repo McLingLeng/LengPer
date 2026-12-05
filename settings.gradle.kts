@@ -3,8 +3,10 @@ import java.util.Locale
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://maven.leafmc.one/snapshots/") // Leaf - Use leafclip
+        maven("https://maven.leafmc.one/releases/")
     }
 }
 
