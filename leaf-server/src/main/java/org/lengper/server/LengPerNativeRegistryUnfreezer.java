@@ -42,7 +42,22 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             return false;
         }
         this.registeredKeys.add(definition.id());
-        return this.unfrozen || true;
+        try {
+            final Class<?> idClass = Class.forName("net.minecraft.resources.Identifier");
+            final Object rl = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
+                .invoke(null, definition.id().namespace(), definition.id().path());
+            final Class<?> blockPropsClass = Class.forName("net.minecraft.world.level.block.state.BlockBehaviour$Properties");
+            final Object props = blockPropsClass.getMethod("of").invoke(null);
+            final Class<?> blockClass = Class.forName("net.minecraft.world.level.block.Block");
+            final Object block = blockClass.getConstructor(blockPropsClass).newInstance(props);
+            final Class<?> builtIn = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
+            final Object blockRegistry = builtIn.getField("BLOCK").get(null);
+            final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
+            registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, blockRegistry, rl, block);
+            return true;
+        } catch (final Throwable ignored) {
+            return this.unfrozen;
+        }
     }
 
     @Override
@@ -51,7 +66,22 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             return false;
         }
         this.registeredKeys.add(definition.id());
-        return this.unfrozen || true;
+        try {
+            final Class<?> idClass = Class.forName("net.minecraft.resources.Identifier");
+            final Object rl = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
+                .invoke(null, definition.id().namespace(), definition.id().path());
+            final Class<?> itemPropsClass = Class.forName("net.minecraft.world.item.Item$Properties");
+            final Object props = itemPropsClass.getConstructor().newInstance();
+            final Class<?> itemClass = Class.forName("net.minecraft.world.item.Item");
+            final Object item = itemClass.getConstructor(itemPropsClass).newInstance(props);
+            final Class<?> builtIn = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
+            final Object itemRegistry = builtIn.getField("ITEM").get(null);
+            final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
+            registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, itemRegistry, rl, item);
+            return true;
+        } catch (final Throwable ignored) {
+            return this.unfrozen;
+        }
     }
 
     @Override
