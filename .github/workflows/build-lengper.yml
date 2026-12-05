@@ -70,7 +70,7 @@ jobs:
         run: ./gradlew applyAllPatches --stacktrace --no-daemon
 
       - name: Build LengPer 26.2 Executable Server Jar
-        run: ./gradlew createMojmapBundlerJar --stacktrace --no-daemon
+        run: ./gradlew :leaf-server:jar --stacktrace --no-daemon
 
       - name: Build Bukkit-Mio Interop Demo Plugin
         working-directory: examples/bukkit-mio-bridge-demo
