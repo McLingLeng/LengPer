@@ -108,7 +108,14 @@ public final class LengPerBootstrap {
             final String detected = SharedConstants.getCurrentVersion().id();
             MioVersionGuard.assertPinnedVersion(detected);
         }
-        engine.bootstrap();
+        // V0.1.1: Unfreeze BuiltInRegistries during Mio registration window, then refreeze cleanly
+        final LengPerNativeRegistryUnfreezer unfreezer = new LengPerNativeRegistryUnfreezer();
+        unfreezer.unfreezeRegistries();
+        try {
+            engine.bootstrap();
+        } finally {
+            unfreezer.refreezeRegistries();
+        }
     }
 
     /**
