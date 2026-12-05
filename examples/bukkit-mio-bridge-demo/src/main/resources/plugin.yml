@@ -1,0 +1,10 @@
+name: BukkitMioBridgeDemo
+version: '1.0.0'
+main: org.lengper.example.bukkitbridge.BukkitMioBridgePlugin
+api-version: '26.2'
+description: LengPer 26.2 标准 Bukkit/Paper 插件与自研澪式插件双向互通示例
+authors: [LengPer Team]
+commands:
+  arcane-kit:
+    description: 通过标准 Bukkit 命令发放来自澪式插件的自定义物品并查询奥术魔力
+    usage: /arcane-kit

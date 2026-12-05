@@ -1,0 +1,92 @@
+name: Build LengPer 26.2
+
+on:
+  push:
+    branches: [ "main", "ver/26.2" ]
+  pull_request:
+    branches: [ "main", "ver/26.2" ]
+  workflow_dispatch:
+
+jobs:
+  mio-engine-and-examples:
+    name: Build & Test Mio Plugin Engine (JDK 25)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout LengPer
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: gradle
+
+      - name: Build & Test lengper-mio-api, lengper-agent, lengper-mio-runtime and lengper-client
+        run: ./gradlew :lengper-mio-api:build :lengper-agent:fatAgentJar :lengper-mio-runtime:build :lengper-client:fatClientAgentJar :lengper-client:test --stacktrace --no-daemon
+
+      - name: Build Example Mio Plugin (ArcaneTech)
+        working-directory: examples/mio-example-arcanetech
+        run: ../../gradlew build --stacktrace --no-daemon
+
+      - name: Upload Mio SDK, Client Core & Example Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lengper-26.2-mio-sdk-and-examples
+          path: |
+            lengper-mio-api/build/libs/*.jar
+            lengper-agent/build/libs/lengper-agent*.jar
+            lengper-mio-runtime/build/libs/*.jar
+            lengper-client/build/libs/lengper-client*.jar
+            examples/mio-example-arcanetech/build/libs/*.mio.jar
+
+  lengper-server-core:
+    name: Build LengPer 26.2 Server Core (Leaf 26.2 Base)
+    needs: mio-engine-and-examples
+    runs-on: ubuntu-24.04
+    env:
+      MC_VERSION: "26.2"
+      BUILD_NUMBER: ${{ github.run_number }}
+      GRADLE_OPTS: "-Xmx6g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - name: Checkout LengPer
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+          cache: gradle
+
+      - name: Configure Git for Paperweight
+        run: |
+          git config --global user.email "ci@lengper.org"
+          git config --global user.name "LengPer CI"
+
+      - name: Apply Paper 26.2 + Leaf 26.2 + LengPer 26.2 Patches
+        run: ./gradlew applyAllPatches --stacktrace --no-daemon
+
+      - name: Build LengPer 26.2 Executable Server Jar
+        run: ./gradlew createLeafclipJar --stacktrace --no-daemon
+
+      - name: Build Bukkit-Mio Interop Demo Plugin
+        working-directory: examples/bukkit-mio-bridge-demo
+        run: ../../gradlew build --stacktrace --no-daemon
+
+      - name: Package Release Artifacts
+        run: |
+          mkdir -p dist/mio-plugins dist/plugins
+          SERVER_JAR="$(ls -t leaf-server/build/libs/*leafclip*.jar | head -n 1)"
+          cp "$SERVER_JAR" "dist/lengper-${MC_VERSION}-${BUILD_NUMBER}.jar"
+          cp examples/mio-example-arcanetech/build/libs/*.mio.jar dist/mio-plugins/ || true
+          cp examples/bukkit-mio-bridge-demo/build/libs/*.jar dist/plugins/ || true
+          ls -lh dist/
+
+      - name: Upload LengPer 26.2 Server Jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: lengper-26.2-build-${{ github.run_number }}
+          path: dist/**

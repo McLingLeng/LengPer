@@ -1,0 +1,192 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LengPer Dev <dev@lengper.org>
+Date: Sun, 29 Nov 2026 00:00:00 +0800
+Subject: [PATCH] LengPer Rebrand and Self-Developed Mio Plugin Engine Hooks
+
+
+diff --git a/src/main/java/com/destroystokyo/paper/console/PaperConsole.java b/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
+index 147b842..df4eb4b 100644
+--- a/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
++++ b/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
+@@ -21,7 +21,7 @@ public final class PaperConsole extends SimpleTerminalConsole {
+     @Override
+     protected LineReader buildReader(LineReaderBuilder builder) {
+         builder
+-                .appName("Leaf") // Leaf - Rebrand
++                .appName("LengPer") // LengPer - Rebrand
+                 .variable(LineReader.HISTORY_FILE, PaperCacheDir.moveFromServerRootAndGet(".console_history", "console_history"))
+                 .completer(new ConsoleCommandCompleter(this.server))
+                 .option(LineReader.Option.COMPLETE_IN_WORD, true);
+diff --git a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+index 4db5c39..7ecf540 100644
+--- a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
++++ b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+@@ -188,7 +188,7 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
+ 
+     @Override
+     public VersionFetcher getVersionFetcher() {
+-        return new org.dreeam.leaf.version.LeafVersionFetcher(); // Leaf - Rebrand
++        return new org.lengper.server.LengPerVersionFetcher(); // LengPer - Rebrand
+     }
+ 
+     @Override
+diff --git a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+index ca846f7..5e39c3c 100644
+--- a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+@@ -37,6 +37,9 @@ public record ServerBuildInfoImpl(
+     private static final String BRAND_PURPUR_NAME = "Purpur";
+     private static final String BRAND_LEAF_NAME = "Leaf";
+     // Leaf end - Rebrand
++    // LengPer start - Rebrand
++    private static final String BRAND_LENGPER_NAME = "LengPer";
++    // LengPer end - Rebrand
+ 
+     private static final String BUILD_DEV = "DEV";
+ 
+@@ -48,9 +51,9 @@ public record ServerBuildInfoImpl(
+         this(
+             getManifestAttribute(manifest, ATTRIBUTE_BRAND_ID)
+                 .map(Key::key)
+-                .orElse(BRAND_LEAF_ID), // Gale - branding changes // Leaf - Rebrand
++                .orElse(BRAND_LENGPER_ID), // Gale - branding changes // Leaf - Rebrand // LengPer - Rebrand
+             getManifestAttribute(manifest, ATTRIBUTE_BRAND_NAME)
+-                .orElse(BRAND_LEAF_NAME), // Gale - branding changes // Leaf - Rebrand
++                .orElse(BRAND_LENGPER_NAME), // Gale - branding changes // Leaf - Rebrand // LengPer - Rebrand
+             SharedConstants.getCurrentVersion().id(),
+             SharedConstants.getCurrentVersion().name(),
+             getManifestAttribute(manifest, ATTRIBUTE_BUILD_NUMBER)
+@@ -72,8 +75,10 @@ public record ServerBuildInfoImpl(
+             || brandId.equals(BRAND_PAPER_ID)
+             || brandId.equals(BRAND_GALE_ID) // Gale - branding changes
+             || brandId.equals(BRAND_PUFFERFISH_ID)
+-            || brandId.equals(BRAND_PURPUR_ID);
+-            // Leaf end - Rebrand
++            || brandId.equals(BRAND_PURPUR_ID)
++            || brandId.equals(BRAND_LEAF_ID)
++            || brandId.equals(BRAND_LENGPER_ID);
++            // Leaf end - Rebrand // LengPer - Rebrand
+     }
+ 
+     @Override
+diff --git a/src/main/java/io/papermc/paper/datapack/PaperDatapackRegistrar.java b/src/main/java/io/papermc/paper/datapack/PaperDatapackRegistrar.java
+index 404de41..b991d3e 100644
+--- a/src/main/java/io/papermc/paper/datapack/PaperDatapackRegistrar.java
++++ b/src/main/java/io/papermc/paper/datapack/PaperDatapackRegistrar.java
+@@ -44,6 +44,7 @@ public class PaperDatapackRegistrar implements PaperRegistrar<BootstrapContext>,
+     public PaperDatapackRegistrar(final DirectoryValidator symlinkValidator, final Map<String, Pack> discoveredPacks) {
+         this.detector = new FolderRepositorySource.FolderPackDetector(symlinkValidator);
+         this.discoveredPacks = discoveredPacks;
++        org.lengper.server.LengPerBootstrap.discoverMioDataPacks(symlinkValidator, discoveredPacks); // LengPer - Auto-mount .mio.jar virtual datapacks
+     }
+ 
+     @Override
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+index 22e244d..d657669 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -498,6 +498,7 @@ public final class CraftServer implements Server {
+         datapackManager = new io.papermc.paper.datapack.PaperDatapackManager(console.getPackRepository()); // Paper
+         this.spark = new io.papermc.paper.SparksFly(this); // Paper - spark
+         org.leavesmc.leaves.protocol.core.LeavesProtocolManager.init(); // Leaves - protocol
++        org.lengper.server.LengPerBootstrap.initServer(this); // LengPer - Self-developed Mio Plugin Engine
+     }
+ 
+     public boolean getCommandBlockOverride(String command) {
+@@ -610,6 +611,8 @@ public final class CraftServer implements Server {
+             }
+         }
+ 
++        org.lengper.server.LengPerBootstrap.onEnablePlugins(this, type); // LengPer - Mio Plugin lifecycle sync
++
+         if (type == PluginLoadOrder.POSTWORLD) {
+             // Spigot start - Allow vanilla commands to be forced to be the main command
+             this.commandMap.setFallbackCommands();
+@@ -622,6 +625,7 @@ public final class CraftServer implements Server {
+     }
+ 
+     public void disablePlugins() {
++        org.lengper.server.LengPerBootstrap.onDisablePlugins(); // LengPer - Shutdown Mio Plugin Engine
+         this.pluginManager.disablePlugins();
+     }
+ 
+@@ -1043,6 +1047,7 @@ public final class CraftServer implements Server {
+         this.overrideAllCommandBlockCommands = this.commandsConfiguration.getStringList("command-block-overrides").contains("*");
+         this.ignoreVanillaPermissions = this.commandsConfiguration.getBoolean("ignore-vanilla-permissions");
+         org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handleServerReload(); // Leaves - protocol
++        org.lengper.server.LengPerBootstrap.onServerReload(); // LengPer - Reload Mio Plugin Engine
+ 
+         int pollCount = 0;
+ 
+@@ -3144,4 +3149,11 @@ public final class CraftServer implements Server {
+         return org.dreeam.leaf.config.modules.async.SparklyPaperParallelWorldTicking.enabled;
+     }
+     // Fish end - Parallel World Ticking API
++
++    // LengPer start - Self-Developed Mio Plugin Engine API
++    @Override
++    public org.lengper.mio.api.MioEngine getMioEngine() {
++        return org.lengper.server.LengPerBootstrap.getEngine();
++    }
++    // LengPer end - Self-Developed Mio Plugin Engine API
+ }
+diff --git a/src/main/java/org/bukkit/craftbukkit/util/permissions/CraftDefaultPermissions.java b/src/main/java/org/bukkit/craftbukkit/util/permissions/CraftDefaultPermissions.java
+index 66b8037..f73229a 100644
+--- a/src/main/java/org/bukkit/craftbukkit/util/permissions/CraftDefaultPermissions.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/permissions/CraftDefaultPermissions.java
+@@ -7,6 +7,7 @@ public final class CraftDefaultPermissions {
+     private static final String ROOT = "minecraft";
+     public static final String GALE_ROOT = "gale"; // Gale - set Gale permissions root
+     public static final String LEAF_ROOT = "leaf"; // Leaf - Leaf commands
++    public static final String LENGPER_ROOT = "lengper"; // LengPer - Mio commands
+ 
+     public static final String writeBooks = GALE_ROOT + ".writebooks"; // Gale - Pufferfish - make book writing configurable
+ 
+diff --git a/src/main/java/org/spigotmc/WatchdogThread.java b/src/main/java/org/spigotmc/WatchdogThread.java
+index 8171e65..4d2b43a 100644
+--- a/src/main/java/org/spigotmc/WatchdogThread.java
++++ b/src/main/java/org/spigotmc/WatchdogThread.java
+@@ -80,15 +80,15 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                     We do not want people to report thread issues to Paper,
+                     but we do want people to report thread issues to Gale.
+                     */
+-                    logger.log(Level.SEVERE, "The server has stopped responding! This is (probably) not a Paper bug. This could be a Leaf bug."); // Paper // Leaf - Rebrand
++                    logger.log(Level.SEVERE, "The server has stopped responding! This is (probably) not a Paper or Leaf bug. This could be a LengPer bug."); // Paper // Leaf - Rebrand // LengPer - Rebrand
+                     // Gale end - branding changes
+                     logger.log(Level.SEVERE, "If you see a plugin in the Server thread dump below, then please report it to that author");
+                     logger.log(Level.SEVERE, "\t *Especially* if it looks like HTTP or MySQL operations are occurring");
+                     logger.log(Level.SEVERE, "If you see a world save or edit, then it means you did far more than your server can handle at once");
+                     logger.log(Level.SEVERE, "\t If this is the case, consider increasing timeout-time in spigot.yml but note that this will replace the crash with LARGE lag spikes");
+-                    logger.log(Level.SEVERE, "If you are unsure or think this is a Leaf bug, please report this to https://github.com/Winds-Studio/Leaf/issues - and if you think this is a Paper bug, please report this to https://github.com/PaperMC/Paper/issues"); // Gale - branding changes // Leaf - Rebrand
++                    logger.log(Level.SEVERE, "If you are unsure or think this is a LengPer bug, please report it to your LengPer issue tracker (do not report LengPer crashes to Paper or Leaf)."); // Gale - branding changes // Leaf - Rebrand // LengPer - Rebrand
+                     logger.log(Level.SEVERE, "Be sure to include ALL relevant console errors and Minecraft crash reports");
+-                    logger.log(Level.SEVERE, "Leaf version: " + Bukkit.getServer().getVersion()); // Gale - branding changes // Leaf - Rebrand
++                    logger.log(Level.SEVERE, "LengPer version: " + Bukkit.getServer().getVersion()); // Gale - branding changes // Leaf - Rebrand // LengPer - Rebrand
+ 
+                     if (net.minecraft.world.level.Level.lastPhysicsProblem != null) {
+                         logger.log(Level.SEVERE, "------------------------------");
+@@ -113,13 +113,13 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                     We do not want people to report thread issues to Paper,
+                     but we do want people to report thread issues to Gale.
+                     */
+-                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER - If you think this is a Leaf bug, please report it at https://github.com/Winds-Studio/Leaf/issues - THIS IS NOT A PAPER BUG OR CRASH - " + Bukkit.getServer().getVersion() + " ---"); // Leaf - Rebrand
++                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER OR LEAF - THIS IS A LENGPER 26.2 CORE TIMEOUT - " + Bukkit.getServer().getVersion() + " ---"); // LengPer - Rebrand
+                     // Gale end - branding changes
+                     logger.log(Level.SEVERE, "The server has not responded for " + (currentTime - lastTick) / 1000 + " seconds! Creating thread dump");
+                 }
+                 // Paper end - Different message for short timeout
+                 logger.log(Level.SEVERE, "------------------------------");
+-                logger.log(Level.SEVERE, "Server thread dump (Look for plugins here before reporting to Leaf!):"); // Paper // Gale - branding changes // Leaf - Rebrand
++                logger.log(Level.SEVERE, "Server thread dump (Look for Bukkit or Mio plugins here before reporting to LengPer!):"); // Paper // Gale - branding changes // Leaf - Rebrand // LengPer - Rebrand
+                 FeatureHooks.dumpAllChunkLoadInfo(MinecraftServer.getServer(), isLongTimeout); // Paper - log detailed tick information
+                 WatchdogThread.dumpThread(ManagementFactory.getThreadMXBean().getThreadInfo(MinecraftServer.getServer().getRunningThread().threadId(), Integer.MAX_VALUE), logger);
+                 logger.log(Level.SEVERE, "------------------------------");
+@@ -149,7 +149,7 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                     We do not want people to report thread issues to Paper,
+                     but we do want people to report thread issues to Gale.
+                     */
+-                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER - If you think this is a Leaf bug, please report it at https://github.com/Winds-Studio/Leaf/issues - THIS IS NOT A PAPER BUG OR CRASH ---"); // Leaf - Rebrand
++                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER OR LEAF - THIS IS A LENGPER 26.2 CORE TIMEOUT ---"); // LengPer - Rebrand
+                     // Gale end - branding changes
+                 }
+ 

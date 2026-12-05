@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LengPer Team <dev@lengper.org>
+Date: Sun, 29 Nov 2026 00:00:00 +0800
+Subject: [PATCH] LengPer Rebrand and Mio API
+
+Adds LengPer brand identity and exposes the self-developed Mio Plugin Engine API on Server/Bukkit.
+
+diff --git a/src/main/java/io/papermc/paper/ServerBuildInfo.java b/src/main/java/io/papermc/paper/ServerBuildInfo.java
+index 6f6e5be..779d556 100644
+--- a/src/main/java/io/papermc/paper/ServerBuildInfo.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfo.java
+@@ -39,6 +39,13 @@ public interface ServerBuildInfo {
+     Key BRAND_LEAF_ID = Key.key("winds-studio", "leaf");
+     // Leaf end - Rebrand
+ 
++    // LengPer start - Rebrand
++    /**
++     * The brand id for LengPer (Minecraft 26.2 Server Core with Self-Developed Mio Plugin Engine).
++     */
++    Key BRAND_LENGPER_ID = Key.key("lengper", "lengper");
++    // LengPer end - Rebrand
++
+     /**
+      * Gets the {@code ServerBuildInfo}.
+      *
+diff --git a/src/main/java/org/bukkit/Bukkit.java b/src/main/java/org/bukkit/Bukkit.java
+index 9b2b516..c194bbf 100644
+--- a/src/main/java/org/bukkit/Bukkit.java
++++ b/src/main/java/org/bukkit/Bukkit.java
+@@ -3219,4 +3219,15 @@ public final class Bukkit {
+         return server.getPhotographerManager();
+     }
+     // Leaves end - Photographer API
++
++    // LengPer start - Self-Developed Mio Plugin Engine API
++    /**
++     * Gets the LengPer self-developed Mio Plugin Engine instance pinned to Minecraft 26.2.
++     *
++     * @return the active {@link org.lengper.mio.api.MioEngine}
++     */
++    public static @NotNull org.lengper.mio.api.MioEngine getMioEngine() {
++        return server.getMioEngine();
++    }
++    // LengPer end - Self-Developed Mio Plugin Engine API
+ }
+diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
+index 0a36a45..9c9a343 100644
+--- a/src/main/java/org/bukkit/Server.java
++++ b/src/main/java/org/bukkit/Server.java
+@@ -3002,4 +3002,13 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+         return false;
+     }
+     // Fish end - Parallel World Ticking API
++
++    // LengPer start - Self-Developed Mio Plugin Engine API
++    /**
++     * Gets the LengPer self-developed Mio Plugin Engine instance pinned to Minecraft 26.2.
++     *
++     * @return the active {@link org.lengper.mio.api.MioEngine}
++     */
++    @NotNull org.lengper.mio.api.MioEngine getMioEngine();
++    // LengPer end - Self-Developed Mio Plugin Engine API
+ }

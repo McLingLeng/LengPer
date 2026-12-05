@@ -1,0 +1,29 @@
+{
+  "id": "arcanetech",
+  "name": "ArcaneTech (LengPer Mio Example)",
+  "version": "1.0.0",
+  "mcVersion": "26.2",
+  "apiVersion": "1.0.0",
+  "entrypoint": "org.lengper.example.arcanetech.ArcaneTechPlugin",
+  "description": "LengPer 26.2 官方示例澪式插件：演示自定义物品、可持久化与能量互通的机器方块 GUI、自定义实体、合成配方、虚拟数据包、AccessWidener、@MioMixin、ASM 转换器与跨生态服务热重载代理。",
+  "authors": ["LengPer Team"],
+  "website": "https://lengper.org",
+  "license": "MIT",
+  "dependencies": [],
+  "exports": [
+    "org.lengper.example.arcanetech.api"
+  ],
+  "transformers": [
+    "org.lengper.example.arcanetech.ArcaneDamageTransformer"
+  ],
+  "accessWideners": [
+    "arcanetech.mio.aw"
+  ],
+  "mixins": [
+    "org.lengper.example.arcanetech.mixin.ArcaneServerTickMixin"
+  ],
+  "channels": [
+    "arcanetech:hud_sync"
+  ],
+  "hotReloadable": true
+}
