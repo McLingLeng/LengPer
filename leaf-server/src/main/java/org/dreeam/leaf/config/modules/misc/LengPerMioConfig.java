@@ -27,22 +27,23 @@ public class LengPerMioConfig extends ConfigModule {
 
     @Override
     public void onLoaded() {
-        config.addCommentRegionBased(
+        final var cfg = org.dreeam.leaf.config.LeafConfig.config();
+        cfg.addCommentRegionBased(
             basePath(),
             "LengPer 26.2 self-developed Mio Plugin Engine (mod-like server plugins with full Bukkit/Paper & Mod protocol compatibility).",
             "LengPer 26.2 自研「澪式插件」引擎配置（类模组能力，与传统 Bukkit/Paper 插件及模组协议完全并和运行）。"
         );
-        enabled = config.getBoolean(basePath() + ".enabled", enabled);
-        pluginsDirectory = config.getString(basePath() + ".plugins-directory", pluginsDirectory);
-        bytecodeTransformEnabled = config.getBoolean(basePath() + ".bytecode-transform.enabled", bytecodeTransformEnabled);
-        allowCorePackageTransform = config.getBoolean(basePath() + ".bytecode-transform.allow-core-packages", allowCorePackageTransform);
-        strictMcVersionCheck = config.getBoolean(basePath() + ".strict-mc-26-2-check", strictMcVersionCheck);
-        bukkitInteropEnabled = config.getBoolean(basePath() + ".interop.bukkit-bridge", bukkitInteropEnabled);
-        modProtocolBridgeEnabled = config.getBoolean(basePath() + ".interop.mod-protocol-bridge", modProtocolBridgeEnabled);
-        hotReloadEnabled = config.getBoolean(basePath() + ".hot-reload.enabled", hotReloadEnabled);
-        debugLogging = config.getBoolean(basePath() + ".debug", debugLogging);
-        requireLengPerClient = config.getBoolean(basePath() + ".client.require-lengper-client", requireLengPerClient);
-        clientHandshakeTimeoutTicks = config.getInt(basePath() + ".client.handshake-timeout-ticks", clientHandshakeTimeoutTicks);
-        requireClientKickMessage = config.getString(basePath() + ".client.kick-message", requireClientKickMessage);
+        enabled = cfg.getBoolean(basePath() + ".enabled", enabled);
+        pluginsDirectory = cfg.getString(basePath() + ".plugins-directory", pluginsDirectory);
+        bytecodeTransformEnabled = cfg.getBoolean(basePath() + ".bytecode-transform.enabled", bytecodeTransformEnabled);
+        allowCorePackageTransform = cfg.getBoolean(basePath() + ".bytecode-transform.allow-core-packages", allowCorePackageTransform);
+        strictMcVersionCheck = cfg.getBoolean(basePath() + ".strict-mc-26-2-check", strictMcVersionCheck);
+        bukkitInteropEnabled = cfg.getBoolean(basePath() + ".interop.bukkit-bridge", bukkitInteropEnabled);
+        modProtocolBridgeEnabled = cfg.getBoolean(basePath() + ".interop.mod-protocol-bridge", modProtocolBridgeEnabled);
+        hotReloadEnabled = cfg.getBoolean(basePath() + ".hot-reload.enabled", hotReloadEnabled);
+        debugLogging = cfg.getBoolean(basePath() + ".debug", debugLogging);
+        requireLengPerClient = cfg.getBoolean(basePath() + ".client.require-lengper-client", requireLengPerClient);
+        clientHandshakeTimeoutTicks = cfg.getInt(basePath() + ".client.handshake-timeout-ticks", clientHandshakeTimeoutTicks);
+        requireClientKickMessage = cfg.getString(basePath() + ".client.kick-message", requireClientKickMessage);
     }
 }
