@@ -208,27 +208,18 @@
  
      doFirst {
          workingDir.mkdirs()
-@@ -326,6 +_,14 @@
+@@ -326,6 +_,6 @@
      mainClass.set(null as String?)
  }
  
-+// Leaf start - Use leafclip
-+tasks.registerRunTask("runLeafclip") {
-+    description = "Spin up a test server from the Mojang mapped Paperclip jar"
-+    classpath(tasks.createLeafclipJar.flatMap { it.outputZip }) // Leaf - Use leafclip
-+    mainClass.set(null as String?)
-+}
-+// Leaf end - Use leafclip
-+
  fill {
      project("paper")
      versionFamily(paperweight.minecraftVersion.map { it.split(".", "-").takeWhile { part -> part.toIntOrNull() != null }.take(2).joinToString(".") })
-@@ -336,9 +_,52 @@
+@@ -336,9 +_,43 @@
  
          downloads {
              register("server:default") {
--                file = tasks.createPaperclipJar.flatMap { it.outputZip }
-+                file = tasks.createLeafclipJar.flatMap { it.outputZip } // Leaf - Use leafclip
+                 file = tasks.createPaperclipJar.flatMap { it.outputZip }
                  nameResolver.set { project, _, version, build -> "$project-$version-$build.jar" }
              }
          }
@@ -253,14 +244,6 @@
 +    }
 +}
 +// Gale end - package license into jar
-+
-+// Leaf start - Use leafclip
-+leaper {
-+    updater {
-+        fill("https://dl.leafmc.one/v3/projects/leaf")
-+    }
-+}
-+// Leaf end - Use leafclip
 +
 +// Leaf start - Leaf JUnit test suite
 +tasks.register<Test>("runLeafTests") {
