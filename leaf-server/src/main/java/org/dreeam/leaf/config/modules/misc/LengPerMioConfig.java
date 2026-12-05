@@ -27,7 +27,7 @@ public class LengPerMioConfig extends ConfigModule {
 
     @Override
     public void onLoaded() {
-        final var cfg = org.dreeam.leaf.config.LeafConfig.config();
+        final var cfg = globalConfig;
         cfg.addCommentRegionBased(
             basePath(),
             "LengPer 26.2 self-developed Mio Plugin Engine (mod-like server plugins with full Bukkit/Paper & Mod protocol compatibility).",
