@@ -37,6 +37,7 @@ public final class MioMixinWeaver {
     private final Map<String, List<MioMixinScanner.InjectRule>> injectsByClass = new ConcurrentHashMap<>();
     private final Map<String, List<MioMixinScanner.RedirectRule>> redirectsByClass = new ConcurrentHashMap<>();
     private int totalRules;
+    private final Map<String, String> activeRedirects = new java.util.concurrent.ConcurrentHashMap<>();
 
     public void addInject(final MioMixinScanner.InjectRule rule) {
         final List<MioMixinScanner.InjectRule> list = this.injectsByClass
@@ -78,6 +79,26 @@ public final class MioMixinWeaver {
         }
 
         final ClassReader reader = new ClassReader(classBytes);
+        final org.objectweb.asm.tree.ClassNode classNode = new org.objectweb.asm.tree.ClassNode(Opcodes.ASM9);
+        reader.accept(classNode, 0);
+
+        // Mixin-style target signature validation & redirect conflict detection
+        for (final MioMixinScanner.InjectRule rule : classInjects) {
+            final boolean found = classNode.methods.stream().anyMatch(m -> m.name.equals(rule.targetMethodName()));
+            if (!found) {
+                System.err.println("[LengPer-Mixin] Warning: @MioInject target method '" + className + "#"
+                    + rule.targetMethodName() + "' not found (upstream signature changed?). Skipping safely.");
+            }
+        }
+        for (final MioMixinScanner.RedirectRule rule : classRedirects) {
+            final String conflictKey = className + "#" + rule.targetMethodName() + "->" + rule.redirectTargetOwner() + "#" + rule.redirectTargetMethod();
+            final String prev = this.activeRedirects.putIfAbsent(conflictKey, rule.mixinClassName());
+            if (prev != null && !prev.equals(rule.mixinClassName())) {
+                System.err.println("[LengPer-Mixin] Conflict: @MioRedirect on '" + conflictKey
+                    + "' already claimed by " + prev + " (incoming: " + rule.mixinClassName() + ").");
+            }
+        }
+
         final ClassWriter writer = new SafeFrameClassWriter(reader, loader);
 
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
