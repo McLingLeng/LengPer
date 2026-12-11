@@ -79,17 +79,24 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             final Class<?> idClass = Class.forName("net.minecraft.resources.Identifier");
             final Object rl = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
                 .invoke(null, definition.id().namespace(), definition.id().path());
+            final Class<?> registriesClass = Class.forName("net.minecraft.core.registries.Registries");
+            final Object itemRegKey = registriesClass.getField("ITEM").get(null);
+            final Class<?> resourceKeyClass = Class.forName("net.minecraft.resources.ResourceKey");
+            final Object itemKey = resourceKeyClass.getMethod("create", resourceKeyClass, idClass).invoke(null, itemRegKey, rl);
             final Class<?> itemPropsClass = Class.forName("net.minecraft.world.item.Item$Properties");
             final Object props = itemPropsClass.getConstructor().newInstance();
             final Class<?> itemClass = Class.forName("net.minecraft.world.item.Item");
             final Object item = itemClass.getConstructor(itemPropsClass).newInstance(props);
             final Class<?> builtIn = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
             final Object itemRegistry = builtIn.getField("ITEM").get(null);
-            final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
-            registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, itemRegistry, rl, item);
+            final Class<?> regInfoClass = Class.forName("net.minecraft.core.RegistrationInfo");
+            final Object builtInInfo = regInfoClass.getField("BUILT_IN").get(null);
+            final Class<?> writableRegClass = Class.forName("net.minecraft.core.WritableRegistry");
+            writableRegClass.getMethod("register", resourceKeyClass, Object.class, regInfoClass)
+                .invoke(itemRegistry, itemKey, item, builtInInfo);
             return true;
         } catch (final Throwable t) {
-            System.err.println("[LengPer-Registry] Failed to register native item " + definition.id() + ": " + t.getMessage());
+            LOGGER.error("Failed to register native item {}", definition.id().asString(), t);
             return false;
         }
     }

@@ -42,6 +42,9 @@ final class DefaultMioContexts {
             @Override public Logger logger() { return container.logger(); }
             @Override public Path dataDirectory() { return container.dataDirectory(); }
             @Override public MioTransformerRegistry transformers() { return engine.getTransformers(); }
+            @Override public org.lengper.mio.api.MioNativeDeclarations nativeDeclarations() {
+                return engine instanceof LengPerMioEngine e ? e.nativeDeclarations() : org.lengper.mio.api.MioNativeDeclarations.NONE;
+            }
         };
     }
 

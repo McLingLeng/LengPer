@@ -520,6 +520,14 @@ public final class LengPerMioEngine implements MioEngine {
         return java.util.List.copyOf(this.nativeBlockDeclarations.values());
     }
 
+    public org.lengper.mio.api.MioNativeDeclarations nativeDeclarations() {
+        return block -> {
+            if (block != null) {
+                this.nativeBlockDeclarations.putIfAbsent(block.id(), block);
+            }
+        };
+    }
+
     @Override
     public MioClientGameplayRegistry getClientGameplayRegistry() {
         return this.clientGameplay;
