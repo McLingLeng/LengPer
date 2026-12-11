@@ -100,10 +100,54 @@ public final class MinecraftReflectBridge {
     }
 
     /**
-     * 将客户端上行包发送器绑定到原版 {@code ClientPacketListener}。
+     * 将客户端上行包发送器真实绑定到原版 {@code ClientPacketListener#send(Packet)}。
      */
-    public static boolean bindPacketSender(final Object packetListener, final java.util.function.BiConsumer<MioKey, byte[]> fallback) {
-        return packetListener != null;
+    public static boolean bindPacketSender(final Object packetListener, final org.lengper.client.agent.LengPerClientRuntime runtime) {
+        if (packetListener == null || runtime == null) {
+            return false;
+        }
+        runtime.setActivePacketSender((channel, bytes) -> {
+            try {
+                final Class<?> idClass = Class.forName("net.minecraft.resources.Identifier");
+                final Object id = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
+                    .invoke(null, channel.namespace(), channel.path());
+                final Class<?> discardedClass = Class.forName("net.minecraft.network.protocol.common.custom.DiscardedPayload");
+                final Object payloadObj = discardedClass.getConstructor(idClass, byte[].class).newInstance(id, bytes);
+                final Class<?> customPayloadClass = Class.forName("net.minecraft.network.protocol.common.custom.CustomPacketPayload");
+                final Class<?> sbPacketClass = Class.forName("net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket");
+                final Object packet = sbPacketClass.getConstructor(customPayloadClass).newInstance(payloadObj);
+                final Class<?> packetInterface = Class.forName("net.minecraft.network.protocol.Packet");
+                packetListener.getClass().getMethod("send", packetInterface).invoke(packetListener, packet);
+            } catch (final Throwable ignored) {
+                // Headless or signature mismatch
+            }
+        });
+        return true;
+    }
+
+    /**
+     * 从原版 {@code ClientboundCustomPayloadPacket} 提取通道名与字节数组并路由至 {@code LengPerClientHooks.onCustomPayload}。
+     */
+    public static boolean handleIncomingCustomPayloadPacket(final Object packet) {
+        if (packet == null) {
+            return false;
+        }
+        try {
+            final Object payload = packet.getClass().getMethod("payload").invoke(packet);
+            if (payload == null) {
+                return false;
+            }
+            final Object typeObj = payload.getClass().getMethod("type").invoke(payload);
+            final Object idObj = typeObj.getClass().getMethod("id").invoke(typeObj);
+            final String channel = idObj.toString();
+            if (!channel.startsWith("lengper:")) {
+                return false;
+            }
+            final byte[] data = (byte[]) payload.getClass().getMethod("data").invoke(payload);
+            return org.lengper.client.agent.LengPerClientHooks.onCustomPayload(channel, data);
+        } catch (final Throwable ignored) {
+            return false;
+        }
     }
 
     /**

@@ -136,6 +136,33 @@ public final class LengPerClientBytecodeTransformer implements ClassFileTransfor
                         }
                     }
 
+                    if ("net/minecraft/client/multiplayer/ClientPacketListener".equals(className) && "<init>".equals(name)) {
+                        modified[0] = true;
+                        return new MethodVisitor(Opcodes.ASM9, mv) {
+                            @Override
+                            public void visitInsn(final int opcode) {
+                                if (opcode == Opcodes.RETURN) {
+                                    super.visitVarInsn(Opcodes.ALOAD, 0);
+                                    super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS_OWNER, "onPacketListenerInit", "(Ljava/lang/Object;)V", false);
+                                }
+                                super.visitInsn(opcode);
+                            }
+                        };
+                    }
+
+                    if ("net/minecraft/client/multiplayer/ClientPacketListener".equals(className) && "handleCustomPayload".equals(name)) {
+                        modified[0] = true;
+                        return new MethodVisitor(Opcodes.ASM9, mv) {
+                            @Override
+                            public void visitCode() {
+                                super.visitCode();
+                                super.visitVarInsn(Opcodes.ALOAD, 1);
+                                super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS_OWNER, "onCustomPayloadPacket", "(Ljava/lang/Object;)Z", false);
+                                super.visitInsn(Opcodes.POP);
+                            }
+                        };
+                    }
+
                     if ("net/minecraft/client/multiplayer/ClientPacketListener".equals(className)
                         && ("close".equals(name) || "onDisconnect".equals(name))) {
                         modified[0] = true;

@@ -61,7 +61,14 @@ public final class LengPerClientHooks {
      */
     public static void onPacketListenerInit(final Object packetListener) {
         final LengPerClientRuntime rt = LengPerClientRuntime.getOrCreate();
-        MinecraftReflectBridge.bindPacketSender(packetListener, rt.activePacketSender());
+        MinecraftReflectBridge.bindPacketSender(packetListener, rt);
+    }
+
+    /**
+     * 织入至 {@code ClientPacketListener#handleCustomPayload} 入口：拦截并路由 {@code lengper:*} 下行包。
+     */
+    public static boolean onCustomPayloadPacket(final Object packet) {
+        return MinecraftReflectBridge.handleIncomingCustomPayloadPacket(packet);
     }
 
     /**
