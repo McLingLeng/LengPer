@@ -96,6 +96,8 @@ public final class LengPerBootstrap {
         LengPerVirtualDataPackMount.discoverAndMount(validator, discoveredPacks, engine);
     }
 
+    private static final LengPerNativeRegistryUnfreezer NATIVE_UNFREEZER = new LengPerNativeRegistryUnfreezer();
+
     /**
      * 阶段 2：在 {@code ConfigModule.loadAfterBootstrap()} 完成后调用（Minecraft Bootstrap 之后）。
      */
@@ -108,14 +110,7 @@ public final class LengPerBootstrap {
             final String detected = SharedConstants.getCurrentVersion().id();
             MioVersionGuard.assertPinnedVersion(detected);
         }
-        // V0.1.1: Unfreeze BuiltInRegistries during Mio registration window, then refreeze cleanly
-        final LengPerNativeRegistryUnfreezer unfreezer = new LengPerNativeRegistryUnfreezer();
-        unfreezer.unfreezeRegistries();
-        try {
-            engine.bootstrap();
-        } finally {
-            unfreezer.refreezeRegistries();
-        }
+        engine.bootstrap();
     }
 
     /**
