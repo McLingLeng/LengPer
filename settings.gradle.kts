@@ -33,7 +33,7 @@ if (!file(".git").exists()) {
 
 rootProject.name = "lengper"
 
-for (name in listOf("lengper-mio-api", "lengper-agent", "lengper-mio-runtime", "lengper-client", "leaf-api", "leaf-server")) {
+for (name in listOf("lengper-mio-api", "lengper-agent", "lengper-mio-runtime", "lengper-client", "lengper-lingclient", "leaf-api", "leaf-server")) {
     val projName = name.lowercase(Locale.ENGLISH)
     include(projName)
 }
