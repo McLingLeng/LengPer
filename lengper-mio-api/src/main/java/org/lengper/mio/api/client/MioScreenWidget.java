@@ -23,7 +23,13 @@ public record MioScreenWidget(
         SCROLL_GRID,
         FLUID_GAUGE,
         PROGRESS_ARROW,
-        LABEL
+        LABEL,
+        ITEM_SLOT,
+        ENERGY_BAR,
+        IMAGE,
+        CHECKBOX,
+        SLIDER,
+        TAB_BAR
     }
 
     public MioScreenWidget {
