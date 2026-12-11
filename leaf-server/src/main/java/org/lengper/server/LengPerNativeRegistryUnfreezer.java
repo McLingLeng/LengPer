@@ -55,8 +55,9 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
             registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, blockRegistry, rl, block);
             return true;
-        } catch (final Throwable ignored) {
-            return this.unfrozen;
+        } catch (final Throwable t) {
+            System.err.println("[LengPer-Registry] Failed to register native block " + definition.id() + ": " + t.getMessage());
+            return false;
         }
     }
 
@@ -79,8 +80,9 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
             registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, itemRegistry, rl, item);
             return true;
-        } catch (final Throwable ignored) {
-            return this.unfrozen;
+        } catch (final Throwable t) {
+            System.err.println("[LengPer-Registry] Failed to register native item " + definition.id() + ": " + t.getMessage());
+            return false;
         }
     }
 
