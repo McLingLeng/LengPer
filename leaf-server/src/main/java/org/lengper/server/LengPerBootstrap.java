@@ -84,6 +84,16 @@ public final class LengPerBootstrap {
         LOGGER.info("==============================================================");
 
         engine.preBootstrap();
+
+        // 原生注册窗口：必须早于 Bootstrap.bootStrap()，否则 Block.BLOCK_STATE_REGISTRY state id 已固化
+        NATIVE_UNFREEZER.unfreezeRegistries();
+        try {
+            for (final var blockDef : engine.getDeclaredNativeBlocks()) {
+                NATIVE_UNFREEZER.registerNativeBlock(blockDef);
+            }
+        } finally {
+            NATIVE_UNFREEZER.refreezeRegistries();
+        }
     }
 
     /**

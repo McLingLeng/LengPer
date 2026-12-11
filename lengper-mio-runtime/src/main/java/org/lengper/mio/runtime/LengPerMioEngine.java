@@ -513,6 +513,13 @@ public final class LengPerMioEngine implements MioEngine {
         return SNAPSHOT_GSON.toJson(createRegistrySnapshot());
     }
 
+    private final java.util.Map<MioKey, org.lengper.mio.api.registry.MioBlockDefinition> nativeBlockDeclarations =
+        new java.util.LinkedHashMap<>();
+
+    public java.util.List<org.lengper.mio.api.registry.MioBlockDefinition> getDeclaredNativeBlocks() {
+        return java.util.List.copyOf(this.nativeBlockDeclarations.values());
+    }
+
     @Override
     public MioClientGameplayRegistry getClientGameplayRegistry() {
         return this.clientGameplay;

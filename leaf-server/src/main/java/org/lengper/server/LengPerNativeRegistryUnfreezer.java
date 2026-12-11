@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBridge {
 
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("LengPer-Registry");
     private final Set<MioKey> registeredKeys = ConcurrentHashMap.newKeySet();
     private volatile boolean unfrozen;
 
@@ -46,17 +47,24 @@ public final class LengPerNativeRegistryUnfreezer implements MioNativeRegistryBr
             final Class<?> idClass = Class.forName("net.minecraft.resources.Identifier");
             final Object rl = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
                 .invoke(null, definition.id().namespace(), definition.id().path());
+            final Class<?> registriesClass = Class.forName("net.minecraft.core.registries.Registries");
+            final Object blockRegKey = registriesClass.getField("BLOCK").get(null);
+            final Class<?> resourceKeyClass = Class.forName("net.minecraft.resources.ResourceKey");
+            final Object blockKey = resourceKeyClass.getMethod("create", resourceKeyClass, idClass).invoke(null, blockRegKey, rl);
             final Class<?> blockPropsClass = Class.forName("net.minecraft.world.level.block.state.BlockBehaviour$Properties");
             final Object props = blockPropsClass.getMethod("of").invoke(null);
             final Class<?> blockClass = Class.forName("net.minecraft.world.level.block.Block");
             final Object block = blockClass.getConstructor(blockPropsClass).newInstance(props);
             final Class<?> builtIn = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
             final Object blockRegistry = builtIn.getField("BLOCK").get(null);
-            final Class<?> registryClass = Class.forName("net.minecraft.core.Registry");
-            registryClass.getMethod("register", registryClass, idClass, Object.class).invoke(null, blockRegistry, rl, block);
+            final Class<?> regInfoClass = Class.forName("net.minecraft.core.RegistrationInfo");
+            final Object builtInInfo = regInfoClass.getField("BUILT_IN").get(null);
+            final Class<?> writableRegClass = Class.forName("net.minecraft.core.WritableRegistry");
+            writableRegClass.getMethod("register", resourceKeyClass, Object.class, regInfoClass)
+                .invoke(blockRegistry, blockKey, block, builtInInfo);
             return true;
         } catch (final Throwable t) {
-            System.err.println("[LengPer-Registry] Failed to register native block " + definition.id() + ": " + t.getMessage());
+            LOGGER.error("Failed to register native block {}", definition.id().asString(), t);
             return false;
         }
     }

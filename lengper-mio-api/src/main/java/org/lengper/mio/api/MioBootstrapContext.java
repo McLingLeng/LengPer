@@ -22,4 +22,8 @@ public interface MioBootstrapContext {
     Path dataDirectory();
 
     MioTransformerRegistry transformers();
+
+    default MioNativeDeclarations nativeDeclarations() {
+        return MioNativeDeclarations.NONE;
+    }
 }
