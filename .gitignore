@@ -1,0 +1,8 @@
+*.jar
+world/
+world_*/
+logs/
+cache/
+plugins/
+config/
+crash-reports/
