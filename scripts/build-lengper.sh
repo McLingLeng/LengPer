@@ -53,16 +53,16 @@ build_server() {
   ./gradlew applyAllPatches --stacktrace --no-daemon
 
   echo "[STEP] 构建 LengPer 26.2 可执行服务端核心 (Leafclip / Paperclip JAR)..."
-  ./gradlew createLeafclipJar --stacktrace --no-daemon
+  ./gradlew createPaperclipJar --stacktrace --no-daemon
 
   mkdir -p "$ROOT_DIR/dist"
-  LATEST_JAR="$(ls -t "$ROOT_DIR"/leaf-server/build/libs/*leafclip*.jar 2>/dev/null | head -n 1 || true)"
+  LATEST_JAR="$(find "$ROOT_DIR/leaf-server/build" -name '*.jar' \( -name '*paperclip*.jar' -o -name '*leafclip*.jar' -o -name '*bundler*.jar' \) -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)"
   if [ -n "$LATEST_JAR" ]; then
     OUT_JAR="$ROOT_DIR/dist/lengper-26.2.jar"
     cp "$LATEST_JAR" "$OUT_JAR"
     echo "[SUCCESS] LengPer 26.2 服务端核心已输出至: $OUT_JAR"
   else
-    echo "[WARN] 未在 leaf-server/build/libs 找到 *leafclip*.jar，请检查 Gradle 输出目录。"
+    echo "[WARN] 未在 leaf-server/build 下找到 paperclip/leafclip/bundler jar，请检查 Gradle 输出。"
   fi
 }
 

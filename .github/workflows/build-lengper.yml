@@ -70,7 +70,7 @@ jobs:
         run: ./gradlew applyAllPatches --stacktrace --no-daemon
 
       - name: Build LengPer 26.2 Executable Server Jar
-        run: ./gradlew :leaf-server:jar createLeafclipJar --stacktrace --no-daemon
+        run: ./gradlew :leaf-server:jar createPaperclipJar --stacktrace --no-daemon
 
       - name: Build Bukkit-Mio Interop Demo Plugin
         continue-on-error: true
@@ -80,7 +80,13 @@ jobs:
       - name: Package Release Artifacts
         run: |
           mkdir -p dist/mio-plugins dist/plugins
-          SERVER_JAR="$(ls -t leaf-server/build/libs/*leafclip*.jar | head -n 1)"
+          SERVER_JAR="$(find leaf-server/build -name '*.jar' \( -name '*paperclip*.jar' -o -name '*leafclip*.jar' -o -name '*bundler*.jar' \) -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)"
+          if [ -z "$SERVER_JAR" ]; then
+            echo "[ERROR] 未找到可执行 jar（paperclip/leafclip/bundler）"
+            find leaf-server/build -name '*.jar' | head -20
+            exit 1
+          fi
+          echo "打包: $SERVER_JAR"
           cp "$SERVER_JAR" "dist/lengper-${MC_VERSION}-${BUILD_NUMBER}.jar"
           cp examples/mio-example-arcanetech/build/libs/*.mio.jar dist/mio-plugins/ || true
           cp examples/bukkit-mio-bridge-demo/build/libs/*.jar dist/plugins/ || true
