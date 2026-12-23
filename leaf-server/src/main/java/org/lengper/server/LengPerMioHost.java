@@ -45,6 +45,7 @@ import org.lengper.mio.api.registry.MioRecipeDefinition;
 import org.lengper.mio.api.service.MioServicePriority;
 import org.lengper.mio.runtime.LengPerMioEngine;
 import org.lengper.mio.runtime.MioServerHost;
+import org.lengper.mio.runtime.multicore.MioParallelTickScheduler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -212,6 +213,20 @@ public final class LengPerMioHost implements MioServerHost {
     }
 
     /**
+     * 将澪式插件区域任务提交至 {@link LengPerBootstrap} 底层多核区域计算池
+     * （4x4 区块空间分区并行计算 + 主线程预算内提交）；调度栈未激活时返回 {@code false} 由调用方降级。
+     */
+    @Override
+    public boolean submitRegionTask(final int chunkX, final int chunkZ, final Runnable task) {
+        final MioParallelTickScheduler scheduler = LengPerBootstrap.getParallelScheduler();
+        if (scheduler == null || task == null) {
+            return false;
+        }
+        scheduler.submitRegionTask(chunkX, chunkZ, task);
+        return true;
+    }
+
+    /**
      * 扫描服务端已加载的所有世界区块与实体，恢复重启前的自定义方块与自定义实体（开服 POSTWORLD 时调用）。
      */
     public void restoreLoadedWorlds() {
@@ -357,12 +372,15 @@ public final class LengPerMioHost implements MioServerHost {
     /**
      * 每 Tick 驱动所有已加载区块内的可 Tick 自定义方块、自定义实体与机器容器 GUI 刷新。
      */
-    public void tickCustomContent(final long tickCount) {
+    /**
+     * 多核提交阶段：将本 Tick 到期的可 tick 澪式方块行为按 4x4 区块空间分区
+     * 提交至底层区域并行计算池（经 {@link #submitRegionTask} → {@link LengPerBootstrap#getParallelScheduler()}），
+     * 在本 Tick 的并行计算阶段由主线程 join 执行；宿主调度栈未激活时降级为主线程内联执行。
+     */
+    public void submitDueBlockTicks(final long tickCount) {
         if (this.engine == null || this.server == null) {
             return;
         }
-        this.guiManager.tickSessions(tickCount);
-
         for (final Map.Entry<MioBlockPos, PlacedMioBlock> entry : this.placedBlocks.entrySet()) {
             final MioBlockPos pos = entry.getKey();
             final PlacedMioBlock placed = entry.getValue();
@@ -371,7 +389,10 @@ public final class LengPerMioHost implements MioServerHost {
                 continue;
             }
             final MioBlockDefinition def = defOpt.get();
-            if (def.isTickable() && tickCount % def.tickInterval() == 0) {
+            if (!def.isTickable() || tickCount % def.tickInterval() != 0) {
+                continue;
+            }
+            final Runnable behaviorTick = () -> {
                 try {
                     def.behavior().onTick(new MioBlockContext(
                         placed.blockId(),
@@ -380,11 +401,28 @@ public final class LengPerMioHost implements MioServerHost {
                         placed.blockEntityData(),
                         tickCount
                     ));
-                } catch (Throwable t) {
+                } catch (final Throwable t) {
+                    // 单方块行为异常隔离：不得中断区域并行阶段，更不得炸穿主 Tick 循环
                     LOGGER.error("Error ticking Mio block '{}' at {}", placed.blockId(), pos.encode(), t);
                 }
+            };
+            // 区域坐标 = 区块坐标（block >> 4），与 MioParallelTickScheduler.regionKey 的 4x4 区块分区对齐
+            if (!this.submitRegionTask(pos.x() >> 4, pos.z() >> 4, behaviorTick)) {
+                behaviorTick.run();
             }
         }
+    }
+
+    /**
+     * 单核主线程阶段：机器 GUI 会话刷新、自定义实体 Tick（Bukkit 实体包装必须主线程）、
+     * 周期性 Chunk PDC 刷盘——严格保持单核语义；与多核阶段经主线程 join 隔离，杜绝数据竞争。
+     */
+    public void tickMainThreadContent(final long tickCount) {
+        if (this.engine == null || this.server == null) {
+            return;
+        }
+        this.guiManager.tickSessions(tickCount);
+
         // Periodic background Chunk PDC sync every 200 ticks (10 seconds) so mutated BlockEntity data stays durable even on abrupt power loss
         if (tickCount > 0 && tickCount % 200 == 0 && !this.placedBlocks.isEmpty()) {
             flushAllChunks();

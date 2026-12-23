@@ -1,5 +1,8 @@
 package org.lengper.mio.runtime.multicore;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +22,11 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class MioParallelTickScheduler implements AutoCloseable {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger("LengPer-ParallelTick");
+
     private final ForkJoinPool computePool;
     private final int workers;
-    private final Map<Long, List<Runnable>> regionTasks = new ConcurrentHashMap<>();
+    private final Map<Long, Queue<Runnable>> regionTasks = new ConcurrentHashMap<>();
     private final Queue<Runnable> mainThreadCommitQueue = new ConcurrentLinkedQueue<>();
     private final AtomicLong lastParallelTickNanos = new AtomicLong();
     private final AtomicLong totalTicksExecuted = new AtomicLong();
@@ -44,7 +49,8 @@ public final class MioParallelTickScheduler implements AutoCloseable {
     }
 
     public void submitRegionTask(final int chunkX, final int chunkZ, final Runnable task) {
-        this.regionTasks.computeIfAbsent(regionKey(chunkX, chunkZ), ignored -> new ArrayList<>()).add(task);
+        // ConcurrentLinkedQueue：多线程（虚拟线程/插件线程）可安全并发提交同一区域任务
+        this.regionTasks.computeIfAbsent(regionKey(chunkX, chunkZ), ignored -> new ConcurrentLinkedQueue<>()).add(task);
     }
 
     public void enqueueMainThreadCommit(final Runnable commitTask) {
@@ -58,17 +64,27 @@ public final class MioParallelTickScheduler implements AutoCloseable {
         final long start = System.nanoTime();
         if (!this.regionTasks.isEmpty()) {
             final List<ForkJoinTask<?>> futures = new ArrayList<>(this.regionTasks.size());
-            for (final List<Runnable> tasks : this.regionTasks.values()) {
+            for (final Long region : this.regionTasks.keySet()) {
+                // 按区域原子取出（remove）：杜绝旧实现"join 后统一 clear"在 join 与 clear 之间
+                // 将新提交任务清空而未执行的丢任务竞态；生产者的后续提交落入新队列由下一 Tick 执行
+                final Queue<Runnable> tasks = this.regionTasks.remove(region);
+                if (tasks == null || tasks.isEmpty()) {
+                    continue;
+                }
                 futures.add(this.computePool.submit(() -> {
                     for (final Runnable r : tasks) {
-                        r.run();
+                        try {
+                            r.run();
+                        } catch (final Throwable t) {
+                            // 单个区域任务异常不得中断并行 Tick 阶段，更不得炸穿主 Tick 循环
+                            LOGGER.error("Uncaught exception in region-parallel task (region={})", region, t);
+                        }
                     }
                 }));
             }
             for (final ForkJoinTask<?> f : futures) {
                 f.join();
             }
-            this.regionTasks.clear();
         }
         this.lastParallelTickNanos.set(System.nanoTime() - start);
         this.totalTicksExecuted.incrementAndGet();

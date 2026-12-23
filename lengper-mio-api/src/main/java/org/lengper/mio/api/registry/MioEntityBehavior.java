@@ -10,6 +10,10 @@ public interface MioEntityBehavior {
     default void onSpawn(final MioEntityRef entity) {
     }
 
+    /**
+     * 线程契约（单核）：实体为 Bukkit 实体包装，本回调始终在主线程执行；
+     * 多核区域并行仅适用于方块行为（见 {@link MioBlockBehavior#onTick}）。
+     */
     default void onTick(final MioEntityRef entity, final long serverTick) {
     }
 

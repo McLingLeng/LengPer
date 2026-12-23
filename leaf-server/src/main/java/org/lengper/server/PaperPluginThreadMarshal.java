@@ -1,6 +1,8 @@
 package org.lengper.server;
 
 import org.lengper.mio.runtime.multicore.MioParallelTickScheduler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Objects;
 import java.util.Queue;
@@ -17,6 +19,8 @@ import java.util.function.Supplier;
  * </ul>
  */
 public final class PaperPluginThreadMarshal {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("LengPer-ThreadMarshal");
 
     private final MioParallelTickScheduler parallelScheduler;
     private final Queue<Runnable> mainThreadPluginCallbacks = new ConcurrentLinkedQueue<>();
@@ -67,7 +71,12 @@ public final class PaperPluginThreadMarshal {
             if (next == null) {
                 break;
             }
-            next.run();
+            try {
+                next.run();
+            } catch (final Throwable t) {
+                // 单个旧插件回调异常不得中断本 Tick 的回调排空，更不得炸穿主 Tick 循环
+                LOGGER.error("Uncaught exception in legacy plugin main-thread callback", t);
+            }
             executed++;
         }
         return executed;

@@ -108,6 +108,16 @@ public interface MioServerHost {
         return List.of();
     }
 
+    /**
+     * 尝试将任务提交至宿主的区域并行计算池（4x4 区块空间分区，多核计算 + 主线程预算提交）。
+     *
+     * @return {@code true} 表示已接受（任务将在区域计算池执行）；
+     *         {@code false} 表示宿主不支持或未激活区域调度，调用方应安全降级（回主线程同步执行）。
+     */
+    default boolean submitRegionTask(final int chunkX, final int chunkZ, final Runnable task) {
+        return false;
+    }
+
     default MioGuiManager getGuiManager() {
         return NOOP_GUI_MANAGER;
     }

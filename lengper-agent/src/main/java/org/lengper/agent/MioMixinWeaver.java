@@ -84,14 +84,14 @@ public final class MioMixinWeaver {
 
         // Mixin-style target signature validation & redirect conflict detection
         for (final MioMixinScanner.InjectRule rule : classInjects) {
-            final boolean found = classNode.methods.stream().anyMatch(m -> m.name.equals(rule.targetMethodName()));
+            final boolean found = classNode.methods.stream().anyMatch(m -> m.name.equals(rule.targetMethod()));
             if (!found) {
                 System.err.println("[LengPer-Mixin] Warning: @MioInject target method '" + className + "#"
-                    + rule.targetMethodName() + "' not found (upstream signature changed?). Skipping safely.");
+                    + rule.targetMethod() + "' not found (upstream signature changed?). Skipping safely.");
             }
         }
         for (final MioMixinScanner.RedirectRule rule : classRedirects) {
-            final String conflictKey = className + "#" + rule.targetMethodName() + "->" + rule.redirectTargetOwner() + "#" + rule.redirectTargetMethod();
+            final String conflictKey = className + "#" + rule.hostMethod() + "->" + rule.invokeOwnerInternal() + "#" + rule.invokeName();
             final String prev = this.activeRedirects.putIfAbsent(conflictKey, rule.mixinClassName());
             if (prev != null && !prev.equals(rule.mixinClassName())) {
                 System.err.println("[LengPer-Mixin] Conflict: @MioRedirect on '" + conflictKey

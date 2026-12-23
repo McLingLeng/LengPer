@@ -110,7 +110,7 @@ public final class LengPerMioEngine implements MioEngine {
         this.eventBus = new DefaultMioEventBus();
         this.serviceBus = new DefaultMioServiceBus(this.host);
         this.networkManager = new DefaultMioNetworkManager(this.eventBus, this.host);
-        this.scheduler = new DefaultMioScheduler();
+        this.scheduler = new DefaultMioScheduler(this.host);
         this.interopBridge = new DefaultMioInteropBridge(this, this.host, this.classLoaderGraph);
         this.clientGameplay = new DefaultMioClientGameplayRegistry(this.host);
         this.assetPacker = new MioAssetStreamPacker();

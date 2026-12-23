@@ -18,5 +18,14 @@ public interface MioScheduler {
 
     <T> CompletableFuture<T> supplyAsync(String ownerPluginId, Supplier<T> supplier);
 
+    /**
+     * 在插件声明的区域（4x4 区块空间分区）多核并行执行任务：计算阶段在宿主区域计算池执行，
+     * 涉及世界状态的变更回主线程按时间预算提交，杜绝 MSPT 尖刺。
+     * 宿主不支持或未激活区域调度时安全降级为 {@link #runSync}（下一 Tick 主线程执行）。
+     */
+    default MioScheduledTask runAtRegion(String ownerPluginId, int chunkX, int chunkZ, Runnable task) {
+        return runSync(ownerPluginId, task);
+    }
+
     int cancelAll(String ownerPluginId);
 }

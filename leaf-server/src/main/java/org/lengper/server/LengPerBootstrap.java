@@ -22,6 +22,9 @@ import org.lengper.mio.api.registry.MioPlayerRef;
 import org.lengper.mio.api.sync.MioAgentStatus;
 import org.lengper.mio.runtime.LengPerMioEngine;
 import org.lengper.mio.runtime.MioRuntimeConfig;
+import org.lengper.mio.runtime.multicore.MioParallelTickScheduler;
+import org.lengper.server.compat.UnifiedPluginCompatRouter;
+import org.lengper.server.folia.LengPerFoliaBridge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +44,15 @@ public final class LengPerBootstrap {
     private static volatile LengPerBukkitEventBridge eventBridge;
     private static volatile boolean contentHooksInstalled;
     private static volatile long lastServerTick;
+
+    /** 多核多线程底层调度栈：区域并行 Tick 引擎 */
+    private static volatile MioParallelTickScheduler parallelScheduler;
+    /** 多核多线程底层调度栈：旧插件线程隔离与多核卸载编排桥 */
+    private static volatile PaperPluginThreadMarshal threadMarshal;
+    /** 多核多线程底层调度栈：Folia 区域/全局/异步调度桥 */
+    private static volatile LengPerFoliaBridge foliaBridge;
+    /** 多核多线程底层调度栈：四生态统一兼容路由器（Spigot + Paper + Folia + Mio） */
+    private static volatile UnifiedPluginCompatRouter compatRouter;
 
     private LengPerBootstrap() {
     }
@@ -73,11 +85,21 @@ public final class LengPerBootstrap {
         engine = new LengPerMioEngine(runtimeConfig, host, LengPerBootstrap.class.getClassLoader());
         host.attachEngine(engine);
 
+        // 多核多线程底层调度栈（阶段 1 创建，早于任何插件启用）：
+        // 区域并行 Tick 引擎 → 旧插件线程隔离编排桥 → Folia 桥 → 四生态统一兼容路由器
+        final int schedulerWorkers = Math.max(2, Runtime.getRuntime().availableProcessors() - 1);
+        parallelScheduler = new MioParallelTickScheduler(schedulerWorkers);
+        threadMarshal = new PaperPluginThreadMarshal(parallelScheduler);
+        foliaBridge = new LengPerFoliaBridge(parallelScheduler);
+        compatRouter = new UnifiedPluginCompatRouter(threadMarshal, foliaBridge);
+
         final MioAgentStatus agentStatus = engine.getAgentStatus();
         LOGGER.info("==============================================================");
         LOGGER.info("  LengPer Server Core | Pinned Minecraft {} (Leaf 26.2 Base)", MioVersionGuard.PINNED_MC_VERSION);
         LOGGER.info("  Self-Developed Mio Plugin Engine v{} (plugins dir: {})",
             MioVersionGuard.MIO_API_VERSION, pluginsDir.toAbsolutePath());
+        LOGGER.info("  Multi-Core Scheduling Foundation: {} workers (region-parallel tick + main-thread budgeted commit + legacy-plugin marshal)",
+            schedulerWorkers);
         LOGGER.info("  Pre-Main Agent: {} (AW={}, Mixins={}, Transformed={})",
             agentStatus.attached() ? "ATTACHED v" + agentStatus.agentVersion() : "DETACHED (add -javaagent:lengper-agent.jar to enable NMS bytecode weaving)",
             agentStatus.accessWidenerRules(), agentStatus.declarativeMixinRules(), agentStatus.transformedClassCount());
@@ -136,7 +158,15 @@ public final class LengPerBootstrap {
         }
         final LengPerCorePlugin corePlugin = new LengPerCorePlugin(craftServer, engine.getPluginsDirectory().toFile());
         host.attachServer(craftServer, corePlugin);
+        // 幂等：/reload 重新进入 initServer 时先清掉本核心插件的旧服务，杜绝重复注册
+        craftServer.getServicesManager().unregisterAll(corePlugin);
         craftServer.getServicesManager().register(MioEngine.class, engine, corePlugin, ServicePriority.Highest);
+        // 四生态统一兼容路由器作为标准 Bukkit 服务接线：
+        // 插件经 Bukkit.getServicesManager().load(UnifiedPluginCompatRouter.class) 取得后调用
+        // dispatchForPlugin(...)，按自身声明生态（Spigot / Paper / Folia / Mio）自动分流至最安全调度通道
+        if (compatRouter != null) {
+            craftServer.getServicesManager().register(UnifiedPluginCompatRouter.class, compatRouter, corePlugin, ServicePriority.Normal);
+        }
 
         // Register built-in LengPer 26.2 Client Streaming & Declarative Gameplay Protocol Channels
         engine.getNetwork().registerChannel("lengper", MioKey.lengper("registry_sync"), packet -> {
@@ -201,6 +231,18 @@ public final class LengPerBootstrap {
         if (eng == null || h == null) {
             return;
         }
+        // ① 多核提交阶段：本 Tick 到期的澪式方块行为按 4x4 区块空间分区入区域计算池
+        h.submitDueBlockTicks(tickCount);
+        // ② 多核执行阶段（主 Tick 线程 join 等待）：ForkJoinPool 并行计算 →
+        //    主线程时间预算内提交世界状态变更 → 转换层排空旧插件回调（保持单核幻觉，杜绝 AsyncCatcher）
+        final MioParallelTickScheduler ps = parallelScheduler;
+        if (ps != null) {
+            ps.tickAndDrain();
+            final PaperPluginThreadMarshal pm = threadMarshal;
+            if (pm != null) {
+                pm.drainMainThreadCallbacks();
+            }
+        }
         // Enforce exclusive LengPer 26.2 client handshake when configured
         if (LengPerMioConfig.requireLengPerClient && tickCount % 10 == 0) {
             for (final MioPlayerRef expired : eng.getClientSyncCoordinator()
@@ -213,7 +255,8 @@ public final class LengPerBootstrap {
                 });
             }
         }
-        h.tickCustomContent(tickCount);
+        // ③ 单核阶段：GUI / 实体（Bukkit 包装）/ 周期刷盘，严格主线程
+        h.tickMainThreadContent(tickCount);
         eng.tick(tickCount);
     }
 
@@ -297,9 +340,42 @@ public final class LengPerBootstrap {
             engine.shutdown();
             engine = null;
         }
+        // 关闭底层多核调度栈（先停并行引擎，再释放全部引用）
+        final MioParallelTickScheduler ps = parallelScheduler;
+        if (ps != null) {
+            ps.close();
+        }
+        parallelScheduler = null;
+        threadMarshal = null;
+        foliaBridge = null;
+        compatRouter = null;
+        // 撤销本核心插件注册的全部 Bukkit 服务（MioEngine / UnifiedPluginCompatRouter）
+        if (host != null && host.corePlugin() != null && host.server() != null) {
+            host.server().getServicesManager().unregisterAll(host.corePlugin());
+        }
         host = null;
         eventBridge = null;
         contentHooksInstalled = false;
+    }
+
+    /** 底层区域并行 Tick 引擎（未启用 Mio 引擎时为 {@code null}）。 */
+    public static MioParallelTickScheduler getParallelScheduler() {
+        return parallelScheduler;
+    }
+
+    /** 旧插件线程隔离与多核卸载编排桥（未启用 Mio 引擎时为 {@code null}）。 */
+    public static PaperPluginThreadMarshal getThreadMarshal() {
+        return threadMarshal;
+    }
+
+    /** Folia 区域/全局/异步调度桥（未启用 Mio 引擎时为 {@code null}）。 */
+    public static LengPerFoliaBridge getFoliaBridge() {
+        return foliaBridge;
+    }
+
+    /** 四生态统一兼容路由器（未启用 Mio 引擎时为 {@code null}）。 */
+    public static UnifiedPluginCompatRouter getCompatRouter() {
+        return compatRouter;
     }
 
     public static MioEngine getEngine() {

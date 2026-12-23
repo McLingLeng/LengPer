@@ -2,6 +2,7 @@ package org.lengper.mio.runtime.scheduler;
 
 import org.lengper.mio.api.scheduler.MioScheduledTask;
 import org.lengper.mio.api.scheduler.MioScheduler;
+import org.lengper.mio.runtime.MioServerHost;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,9 +28,15 @@ public final class DefaultMioScheduler implements MioScheduler {
     private final AtomicLong currentTick = new AtomicLong(0);
     private final List<SyncTask> syncTasks = new CopyOnWriteArrayList<>();
     private final List<AsyncTask> asyncTasks = new CopyOnWriteArrayList<>();
+    private final List<RegionTask> regionTasks = new CopyOnWriteArrayList<>();
+    private final MioServerHost host;
     private final ExecutorService virtualExecutor = Executors.newThreadPerTaskExecutor(
         Thread.ofVirtual().name("LengPer-Mio-Async-", 0).factory()
     );
+
+    public DefaultMioScheduler(final MioServerHost host) {
+        this.host = Objects.requireNonNull(host, "host");
+    }
 
     public void tick(final long tickCount) {
         this.currentTick.set(tickCount);
@@ -59,6 +66,8 @@ public final class DefaultMioScheduler implements MioScheduler {
         this.syncTasks.clear();
         this.asyncTasks.forEach(AsyncTask::cancel);
         this.asyncTasks.clear();
+        this.regionTasks.forEach(RegionTask::cancel);
+        this.regionTasks.clear();
         this.virtualExecutor.shutdownNow();
     }
 
@@ -130,6 +139,34 @@ public final class DefaultMioScheduler implements MioScheduler {
     }
 
     @Override
+    public MioScheduledTask runAtRegion(final String ownerPluginId, final int chunkX, final int chunkZ, final Runnable task) {
+        Objects.requireNonNull(ownerPluginId);
+        Objects.requireNonNull(task);
+        final long id = this.nextTaskId.getAndIncrement();
+        final RegionTask regionTask = new RegionTask(id, ownerPluginId);
+        this.regionTasks.add(regionTask);
+        final boolean accepted = this.host.submitRegionTask(chunkX, chunkZ, () -> {
+            try {
+                if (regionTask.isCancelled()) {
+                    return;
+                }
+                task.run();
+            } catch (final Throwable t) {
+                // 区域任务异常隔离：单插件任务失败不得中断并行调度阶段
+                LOGGER.error("Uncaught exception in Mio region task #{} (owner={})", id, ownerPluginId, t);
+            } finally {
+                this.regionTasks.remove(regionTask);
+            }
+        });
+        if (accepted) {
+            return regionTask;
+        }
+        // 宿主不支持区域调度：安全降级为下一 Tick 主线程同步任务
+        this.regionTasks.remove(regionTask);
+        return runSync(ownerPluginId, task);
+    }
+
+    @Override
     public int cancelAll(final String ownerPluginId) {
         int cancelled = 0;
         for (final SyncTask task : this.syncTasks) {
@@ -143,6 +180,13 @@ public final class DefaultMioScheduler implements MioScheduler {
             if (ownerPluginId.equals(task.ownerPluginId)) {
                 task.cancel();
                 this.asyncTasks.remove(task);
+                cancelled++;
+            }
+        }
+        for (final RegionTask task : this.regionTasks) {
+            if (ownerPluginId.equals(task.ownerPluginId)) {
+                // 区域任务已进入宿主计算池队列，通过取消标记使其在执行前安全跳过
+                task.cancel();
                 cancelled++;
             }
         }
@@ -194,5 +238,22 @@ public final class DefaultMioScheduler implements MioScheduler {
                 f.cancel(true);
             }
         }
+    }
+
+    private static final class RegionTask implements MioScheduledTask {
+        private final long taskId;
+        private final String ownerPluginId;
+        private final AtomicBoolean cancelled = new AtomicBoolean(false);
+
+        private RegionTask(final long taskId, final String ownerPluginId) {
+            this.taskId = taskId;
+            this.ownerPluginId = ownerPluginId;
+        }
+
+        @Override public long taskId() { return this.taskId; }
+        @Override public String ownerPluginId() { return this.ownerPluginId; }
+        @Override public boolean isAsync() { return true; }
+        @Override public boolean isCancelled() { return this.cancelled.get(); }
+        @Override public void cancel() { this.cancelled.set(true); }
     }
 }
